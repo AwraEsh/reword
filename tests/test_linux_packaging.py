@@ -31,6 +31,7 @@ class LinuxPackagingTest(unittest.TestCase):
         (self.root / "packaging/reword-fcitx.conf").write_text("synthetic fixture\n")
         for name in ("reword", "reword-native-helper"):
             (self.root / "build" / name).write_bytes(b"\x7fELFsynthetic executable")
+        (self.root / "build/reword-version.txt").write_text("0.1.0\n")
         self.env = dict(os.environ, REWORD_QT_PREFIX=str(self.root / ".deps/usr"))
         self.env["PATH"] = str(self.root / "tools") + os.pathsep + os.environ["PATH"]
         self.env.pop("APPIMAGETOOL", None)
@@ -77,6 +78,19 @@ class LinuxPackagingTest(unittest.TestCase):
     def scanner(self, entries):
         self.tool('qmlimportscanner', 'print(' + repr(json.dumps(entries)) + ')')
         self.env['REWORD_QMLIMPORTSCANNER'] = str(self.root / 'tools/qmlimportscanner')
+
+    def test_installers_use_the_configured_build_version(self):
+        (self.root / "build/reword-version.txt").write_text("0.2.3\n")
+        self.tool("appimagetool",
+                  "import os, pathlib, sys; pathlib.Path(sys.argv[2]).write_text(os.environ['VERSION'])")
+        self.env["APPIMAGETOOL"] = str(self.root / "tools/appimagetool")
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        deb = self.root / "dist/reword_0.2.3_amd64.deb"
+        self.assertEqual(subprocess.check_output(
+            ["dpkg-deb", "-f", deb, "Version"], text=True).strip(), "0.2.3")
+        self.assertEqual((self.root / "dist/Reword-0.2.3-x86_64.AppImage").read_text(), "0.2.3")
+        self.assertFalse((self.root / "dist/reword_0.1.0_amd64.deb").exists())
 
     def test_only_scanned_qml_modules_and_their_assets_are_copied(self):
         (self.root / 'qml').mkdir()

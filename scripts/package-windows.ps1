@@ -1,5 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
+$Version = (Get-Content -LiteralPath "$Root/build/reword-version.txt" -Raw).Trim()
+if ($Version -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+    throw 'Expected a three-part version from the configured Reword build.'
+}
 $Stage = Join-Path $Root 'dist/windows'
 New-Item -ItemType Directory -Force $Stage | Out-Null
 Copy-Item "$Root/build/Release/reword.exe" $Stage
@@ -63,5 +67,5 @@ Get-ChildItem $Stage -Directory -Recurse | Sort-Object { $_.FullName.Length } -D
 $Uninstall | Set-Content -Encoding utf8 "$Root/dist/uninstall-files.nsh"
 $Nsis = 'C:/Program Files (x86)/NSIS/makensis.exe' 
 if (-not (Test-Path $Nsis)) { choco install nsis -y --no-progress }
-& $Nsis "/DROOT=$Root" "$Root/packaging/windows.nsi"
+& $Nsis "/DROOT=$Root" "/DREWORD_VERSION=$Version" "$Root/packaging/windows.nsi"
 if ($LASTEXITCODE -ne 0) { throw 'Installer creation failed' }

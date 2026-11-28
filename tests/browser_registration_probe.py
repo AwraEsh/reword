@@ -1,5 +1,6 @@
 """Exercise the native-host installer without using the user's browser data."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,8 +12,9 @@ name = "org.reword.browser"
 origin = "chrome-extension://ehbepfpelbccljnbicecfceoaaepnamb/"
 
 
-def run(binary, option, profile, success=True):
-    result = subprocess.run([str(binary), option, str(profile)], capture_output=True, timeout=5)
+def run(binary, option, profile, success=True, env=None):
+    result = subprocess.run([str(binary), option, str(profile)], capture_output=True,
+                            timeout=5, env=env)
     assert (result.returncode == 0) == success, (option, result.returncode, result.stderr)
 
 
@@ -86,3 +88,19 @@ with tempfile.TemporaryDirectory(prefix="reword-registration-") as temp:
     assert not (shared / "NativeMessagingHosts").exists()
     run(host, "--register-browser", root / "missing", False)
     assert not (root / "missing").exists()
+
+    config = root / "config"
+    config.mkdir(mode=0o700)
+    environment = dict(os.environ, XDG_CONFIG_HOME=str(config))
+    for browser, directory_name in (("helium", "net.imput.helium"),
+                                    ("chrome", "google-chrome"),
+                                    ("chromium", "chromium")):
+        browser_data = config / directory_name
+        run(host, "--register-browser", browser, False, env=environment)
+        assert not browser_data.exists()
+        browser_data.mkdir(mode=0o700)
+        run(host, "--register-browser", browser, env=environment)
+        manifest = browser_data / "NativeMessagingHosts" / (name + ".json")
+        assert json.loads(manifest.read_bytes())["path"] == str(host)
+        run(host, "--unregister-browser", browser, env=environment)
+        assert not manifest.exists()

@@ -8,6 +8,7 @@
 #include <QJsonDocument>
 #include <QLockFile>
 #include <QSaveFile>
+#include <QStandardPaths>
 #include <stdexcept>
 #include <unistd.h>
 
@@ -21,11 +22,25 @@ void requireOwnedDirectory(const QString &path) {
         (directory.permissions() & SharedWrite))
         throw std::runtime_error("Use an existing browser data directory owned by your account.");
 }
+
+QString browserDataDirectory(const QString &profile) {
+    static const QHash<QString, QString> standardProfiles{
+        {"chrome", "google-chrome"},
+        {"chromium", "chromium"},
+        {"helium", "net.imput.helium"},
+    };
+    const auto directory = standardProfiles.value(profile);
+    if (directory.isEmpty())
+        return profile;
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation))
+        .filePath(directory);
+}
 }
 
 void reword::registerBrowserHost(const QString &profile, const QString &executable, bool remove) {
-    requireOwnedDirectory(profile);
-    const auto directory = QDir(profile).absoluteFilePath("NativeMessagingHosts");
+    const auto browserData = browserDataDirectory(profile);
+    requireOwnedDirectory(browserData);
+    const auto directory = QDir(browserData).absoluteFilePath("NativeMessagingHosts");
     validateStorageLocation(directory);
     if (!QFileInfo::exists(directory)) {
         if (remove)

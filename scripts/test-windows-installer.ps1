@@ -5,7 +5,8 @@ if ($env:GITHUB_ACTIONS -ne 'true') {
 $Root = Split-Path -Parent $PSScriptRoot
 $Temporary = Join-Path ([IO.Path]::GetTempPath()) ('Reword acceptance ' + [guid]::NewGuid())
 $Installed = Join-Path $Temporary 'Installed Reword'
-$Installer = Join-Path $Root 'dist/Reword-Setup-0.1.0.exe'
+$Version = (Get-Content -LiteralPath "$Root/build/reword-version.txt" -Raw).Trim()
+$Installer = Join-Path $Root "dist/Reword-Setup-$Version.exe"
 $ProbeRoot = Join-Path $Temporary 'Chrome Probe'
 $ProbeReport = Join-Path $Root 'dist/windows-installed-chrome'
 $BrowserKeys = @{
@@ -71,6 +72,9 @@ try {
     }
     $UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Reword'
     if (-not (Test-Path $UninstallKey)) { throw 'Per-user uninstall registration is missing.' }
+    if ((Get-ItemPropertyValue -LiteralPath $UninstallKey -Name DisplayVersion) -ne $Version) {
+        throw 'The installed version does not match the configured build.'
+    }
     # Remove access to Qt/vcpkg/developer runtimes before launching the installed app.
     $env:PATH = "$env:WINDIR/System32;$env:WINDIR"
     foreach ($Name in @('QT_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH')) {

@@ -3,6 +3,8 @@
 #include <QJsonObject>
 namespace reword {
 inline constexpr int NativeRequestTimeoutMs = 2000;
+// Replacement frames include both the previous and proposed field text.
+inline constexpr qsizetype NativeFrameMaxBytes = 2 * 1024 * 1024;
 inline constexpr int NativeWriteChecks = 2;
 
 inline QJsonObject encodeField(const Field &f) {

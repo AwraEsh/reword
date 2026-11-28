@@ -26,10 +26,17 @@ const extensionSources = packagedHost ? join(dirname(packagedHost),
     windows ? 'browser/chromium' : '../share/reword/browser/chromium') :
     fileURLToPath(new URL('../../browser/chromium/', import.meta.url));
 const extension = join(root, 'extension');
-const profile = join(root, 'profile');
+const defaultRegistration = !windows && Boolean(engineHost) &&
+    process.env.REWORD_PROBE_DEFAULT_BROWSER_REGISTRATION === '1';
+const browserChoice = executable === 'helium' ? 'helium' : 'chrome';
+const config = join(root, 'config');
+const profile = defaultRegistration
+    ? join(config, browserChoice === 'helium' ? 'net.imput.helium' : 'google-chrome')
+    : join(root, 'profile');
 const hostName = engineHost ? 'org.reword.browser' : 'org.reword.transport_probe';
 const hostPath = packagedHost || engineHost || join(root, 'native-host');
 const hostEnvironment = {...process.env, REWORD_DATA_DIR: join(root, 'reword')};
+if (defaultRegistration) hostEnvironment.XDG_CONFIG_HOME = config;
 if (packagedHost) {
     for (const key of ['LD_LIBRARY_PATH', 'QT_PLUGIN_PATH', 'QML_IMPORT_PATH', 'QML2_IMPORT_PATH',
         'REWORD_DICTIONARY_DIR', 'REWORD_PROBE_WINDOWS_FIXTURE_PATH', 'REWORD_PROBE_PWSH']) {
@@ -54,7 +61,8 @@ const id = createHash('sha256').update(extensionKey ? Buffer.from(extensionKey, 
     .replace(/[0-9a-f]/g, character => String.fromCharCode(97 + parseInt(character, 16)));
 const extensionOrigin = 'chrome-extension://' + id + '/';
 const result = {browser: executable, compiledEngine: Boolean(engineHost),
-                packagedRuntime: Boolean(packagedHost), stage: 'setup'};
+                packagedRuntime: Boolean(packagedHost), defaultBrowserRegistration: defaultRegistration,
+                stage: 'setup'};
 const writeJSON = (path, value) => writeFile(path, JSON.stringify(value, null, 2) + '\n');
 const page = await readFile(join(fixture, 'page.html'));
 const formObserver = await readFile(join(fixture, 'form-observer.js'));
@@ -164,7 +172,7 @@ try {
     }
 
     if (engineHost) {
-        await mkdir(profile, {mode: 0o700});
+        await mkdir(profile, {mode: 0o700, recursive: defaultRegistration});
         if (windows) {
             const key = 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\org.reword.browser';
             const existing = spawnSync('reg.exe', ['query', key, '/ve'], {timeout: 5000});
@@ -182,7 +190,9 @@ try {
                 windowsRegistered = true;
             }
         } else {
-            execFileSync(hostPath, ['--register-browser', profile], {timeout: 5000, env: hostEnvironment});
+            const browserTarget = defaultRegistration ? browserChoice : profile;
+            execFileSync(hostPath, ['--register-browser', browserTarget],
+                         {timeout: 5000, env: hostEnvironment});
         }
     } else {
         await copyFile(join(fixture, 'host.py'), hostPath);
@@ -217,6 +227,12 @@ try {
         }
     }
     const useDevToolsInstall = windows || executable === 'google-chrome';
+    const browserEnvironment = {...hostEnvironment, HOME: root, REWORD_BROWSER_HOST_DIAGNOSTICS: '1'};
+    if (defaultRegistration && executable === 'google-chrome') {
+        // Chrome disables remote debugging for its default user data directory.
+        // Keep its test profile explicit and distinct from that default.
+        browserEnvironment.CHROME_CONFIG_HOME = join(root, 'chrome-default');
+    }
     result.stage = 'browser';
     browser = spawn(executable, [
         '--remote-debugging-pipe', '--user-data-dir=' + profile,
@@ -226,7 +242,7 @@ try {
         windows ? '--disable-gpu' : '--ozone-platform=x11',
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', 'about:blank',
     ], {
-        env: {...hostEnvironment, HOME: root, REWORD_BROWSER_HOST_DIAGNOSTICS: '1'},
+        env: browserEnvironment,
         stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
     });
     browser.on('error', error => { result.launchError = error.code; });

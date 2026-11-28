@@ -14,11 +14,14 @@ struct NativePolicy {
     bool paused;
     bool browsers;
     qint64 revision;
+    bool discovered = false;
 };
 
 class Store {
     QSqlDatabase db_;
     QString connection_;
+    mutable qint64 shortcutDataVersion_ = -1;
+    mutable ShortcutSettings cachedShortcuts_;
     void exec(const QString &sql);
     void updateSetting(const QString &, const QVariant &, bool invalidateCorrection);
     void changeCorrectionConfiguration(QSqlQuery &query);
@@ -31,6 +34,7 @@ class Store {
     void setCorrectionOption(const QString &, const QVariant &);
     Options options() const;
     ShortcutSettings shortcutSettings() const;
+    ShortcutSettings pollShortcutSettings() const;
     bool restoreShortcuts(const QStringList &expected, qint64 revision,
                           const QStringList &previous);
     void discover(const QString &id, const QString &name, bool restricted = false);

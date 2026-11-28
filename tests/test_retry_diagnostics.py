@@ -3,7 +3,7 @@ import json
 import sys
 import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from retry_diagnostics import RetryDiagnostics
+from retry_diagnostics import LiveLatencySegments, RetryDiagnostics
 
 
 class RetryDiagnosticsTest(unittest.TestCase):
@@ -27,8 +27,38 @@ class RetryDiagnosticsTest(unittest.TestCase):
     def test_native_write_and_confirmation_have_a_bounded_numeric_range(self):
         diagnostic = RetryDiagnostics()
         diagnostic.feed(b'RTRY 12 23 -1\nRTRY 13 33 -1\nRTRY 14 53 0\n'
-                        b'RTRY 15 54 -1\nRTRY 16 55 -1\nRTRY 17 46 private\n')
+                        b'RTRY 15 54 -1\nRTRY 16 60 -1\nRTRY 17 46 private\n')
         self.assertEqual([event['reason'] for event in diagnostic.events], [23, 33, 53, 54])
+
+    def test_live_latency_segments_match_only_one_decision_inside_the_edit(self):
+        diagnostic = RetryDiagnostics()
+        diagnostic.feed(b'RTRY 900 1 0\nRTRY 1020 1 0\nRTRY 1030 18 0\nRTRY 1080 1 0\n')
+        segments = LiveLatencySegments()
+        segments.observe(1000400, 1060500, diagnostic.events)
+        segments.observe(2000000, 2060000, diagnostic.events)
+        diagnostic.feed(b'RTRY 1021 1 0\n')
+        segments.observe(1000400, 1060500, diagnostic.events)
+        report = segments.report()
+        self.assertEqual(report['samples'], 3)
+        self.assertEqual(report['matched'], 1)
+        self.assertEqual(report['slowMatched'], 1)
+        self.assertEqual(report['beforeDecisionP95Ms'], 20.6)
+        self.assertEqual(report['afterDecisionP95Ms'], 40.5)
+        self.assertEqual(report['slowBeforeDecisionMedianMs'], 20.6)
+        self.assertEqual(report['slowAfterDecisionMedianMs'], 40.5)
+
+    def test_live_latency_attributes_a_complete_native_read(self):
+        diagnostic = RetryDiagnostics()
+        diagnostic.feed(b'RTRY 998 55 0\nRTRY 1000 56 0\nRTRY 1001 57 0\n'
+                        b'RTRY 1013 58 0\nRTRY 1014 59 0\nRTRY 1016 1 0\n')
+        segments = LiveLatencySegments()
+        segments.observe(1000000, 1030000, diagnostic.events)
+        report = segments.report()
+        self.assertEqual(report['stageMatches'], 1)
+        self.assertEqual(report['stageP95Ms'], {
+            'metadata': 2, 'policy': 1, 'textAndPolicy': 12,
+            'wordBoundary': 1, 'dictionaryAndDecision': 2,
+        })
 
 
 if __name__ == '__main__':

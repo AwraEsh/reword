@@ -111,6 +111,12 @@ int main(int argc, char **argv) {
     command("text:" + emoji);
     if (!until([&] { return adapter->inspect(true).text == emoji; }))
         return finish("FAIL: supplementary-character text was truncated.", 1);
+    field = adapter->inspect(true);
+    const QString expanded(reword::MaxPassageCharacters + 2, QLatin1Char('a'));
+    const auto expandedEdit = adapter->replace(field, expanded, expanded.size(), allow);
+    if (!expandedEdit || expandedEdit.after.id != field.id ||
+        expandedEdit.after.text != expanded || expandedEdit.after.caret != expanded.size())
+        return finish("FAIL: a replacement above the passage limit was not confirmed.", 1);
     command("text:" + QString(150000, 'a'));
     field = adapter->inspect(true);
     if (field.known || !field.text.isEmpty())

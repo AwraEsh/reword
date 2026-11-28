@@ -5,7 +5,12 @@ Unicode true
 !include "Sections.nsh"
 !define REWORD_UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Reword"
 Name "Reword"
-OutFile "${ROOT}\dist\Reword-Setup-0.1.0.exe"
+OutFile "${ROOT}\dist\Reword-Setup-${REWORD_VERSION}.exe"
+VIProductVersion "${REWORD_VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Reword"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${REWORD_VERSION}"
+VIAddVersionKey /LANG=1033 "FileDescription" "Reword Setup"
+VIAddVersionKey /LANG=1033 "FileVersion" "${REWORD_VERSION}"
 InstallDir "$LOCALAPPDATA\Programs\Reword"
 InstallDirRegKey HKCU "${REWORD_UNINSTALL_KEY}" "InstallLocation"
 RequestExecutionLevel user
@@ -27,6 +32,7 @@ Section "Reword" REWORD_CORE
  CreateShortcut "$SMPROGRAMS\Reword\Reword.lnk" "$INSTDIR\reword.exe"
  CreateShortcut "$SMPROGRAMS\Reword\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "${REWORD_UNINSTALL_KEY}" "DisplayName" "Reword"
+ WriteRegStr HKCU "${REWORD_UNINSTALL_KEY}" "DisplayVersion" "${REWORD_VERSION}"
  WriteRegStr HKCU "${REWORD_UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${REWORD_UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

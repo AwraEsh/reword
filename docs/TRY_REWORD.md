@@ -3,6 +3,11 @@
 Reword Preview lets you try the writing workspace and correction in supported
 apps. Keep a copy of important text when testing direct correction.
 
+The source snapshot published on November 28, 2026 includes changes newer
+than the available preview installers. Setup features described here depend
+on the build you install. See [current status](CURRENT_HANDOFF.md) before
+choosing a preview.
+
 ## Windows
 
 Open the [integration build runs](https://github.com/AwraEsh/reword/actions/workflows/build.yml?query=branch%3Acodex%2Fusable-build-integration).
@@ -26,8 +31,17 @@ Remove the extension in the browser's extensions page when you no longer use it.
 
 ## Debian-based Linux
 
-Development packages are built into `dist`. The bundled GUI requires x86-64
-and glibc 2.39 or newer. To launch the AppImage without FUSE:
+Development packages are built into `dist`. On Debian 13 x86-64, open a
+terminal in the directory containing the package and run:
+
+```sh
+sudo apt install ./reword_0.1.0_amd64.deb
+```
+
+Open **Reword** from the application menu. APT installs any missing desktop
+dependencies. Removing the package keeps your local Reword data.
+
+The AppImage requires x86-64 and glibc 2.39 or newer. To launch it without FUSE:
 
 ```sh
 chmod +x Reword-0.1.0-x86_64.AppImage
@@ -35,8 +49,9 @@ chmod +x Reword-0.1.0-x86_64.AppImage
 ```
 
 If you already have the per-user preview launcher, open **Reword Preview**
-from the application menu. The Debian package has passed extraction and
-launch checks. A system-wide upgrade has yet to be verified.
+from the application menu. Debian 13 container checks cover clean install,
+launch, reinstall, upgrade between development builds, and removal.
+Ordinary desktop use still needs verification.
 Wayland typing integration additionally requires the Fcitx5 addon and host setup;
 the AppImage alone does not install an input-method addon.
 
@@ -53,18 +68,31 @@ input source. Reword uses the same application rules after switching.
 
 ### Try live correction in Chrome or Helium
 
-The experimental browser integration was tested on Linux X11. It requires a build with
-`REWORD_BROWSER_HOST=ON`. Register the host and load the bundled extension,
-then allow the browser in **Applications** and turn on the site from the
-extension button. The AppImage needs a persistent extraction for browser
-registration. See the [Linux package setup steps](COMPATIBILITY.md#register-from-the-linux-packages).
+With a Debian package that includes browser support, open your browser once,
+quit it, and run the matching command.
+
+```sh
+reword-browser-host --register-browser helium
+reword-browser-host --register-browser chrome
+```
+
+Reopen the browser. In its extensions page, enable **Developer mode**, choose
+**Load unpacked**, and select `/opt/reword/usr/share/reword/browser/chromium`.
+Allow the browser in Reword's **Applications**, then open a site and choose
+**Enable on this site** from the extension button.
+[Setup for AppImage and custom browser profiles](COMPATIBILITY.md#register-from-the-linux-packages).
 
 ## First use
 
-Paste a short passage into the workspace and choose **Correct text**. Language
-and rule switches are in Settings. To allow direct correction in a supported
-application, choose **Yes** when asked; **Not now** and **No** leave it disabled.
-Use **Pause** before sensitive work. Unsupported fields are skipped.
+To test live correction, open a supported editor or browser field and choose
+**Yes** on the Reword notification. In **Applications**, check that the app
+is set to **Automatic**. Type `teh` followed by a space. If English is
+enabled, the field should read `the` followed by the space.
+
+GNOME Text Editor on X11 needs the Reword input source described above.
+Chrome and Helium need the browser extension and an enabled site. YukiGram's
+message field is still unverified. You can also paste text into the workspace
+and choose **Correct text**.
 
 On X11, Reword requests desktop accessibility when it starts so that applications
 can be discovered. This does not enable the screen reader or allow applications
@@ -96,5 +124,6 @@ app again, it needs permission before correcting text there.
 See the [compatibility notes](COMPATIBILITY.md) for the specific fields and
 platforms checked so far. GNOME displayed all three action buttons in a desktop
 notification preview. Chrome and Helium corrected and restored text in
-temporary test profiles. Regular browser profiles, Telegram, broader Wayland
-use and extended stability testing remain open.
+temporary test profiles. Regular browser profiles, Telegram and broader Wayland
+use remain open. The two-hour X11 fixture completed its editing checks and
+measured 51.3 ms at the 95th percentile against a target below 50 ms.

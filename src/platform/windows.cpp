@@ -132,7 +132,7 @@ class WindowsAdapter final : public Adapter {
         constexpr UINT flags = SMTO_ABORTIFHUNG | SMTO_BLOCK;
         DWORD_PTR length = 0, actual = 0, after = 0;
         if (!SendMessageTimeoutW(window, WM_GETTEXTLENGTH, 0, 0, flags, 200, &length) ||
-            length > 100000)
+            length > MaxNativeFieldUtf16Units)
             return false;
         std::vector<wchar_t> buffer(size_t(length) + 1);
         if (!SendMessageTimeoutW(window, WM_GETTEXT, buffer.size(),
@@ -143,7 +143,7 @@ class WindowsAdapter final : public Adapter {
             after != actual)
             return false;
         auto text = QString::fromWCharArray(buffer.data(), qsizetype(actual));
-        if (text.toUcs4().size() > 50000)
+        if (!nativeFieldFits(text))
             return false;
         DWORD start = DWORD(-1), end = DWORD(-1);
         DWORD_PTR selection = 0;
@@ -293,13 +293,13 @@ class WindowsAdapter final : public Adapter {
             return f;
         }
         BSTR text = nullptr;
-        if (FAILED(doc->GetText(100001, &text))) {
+        if (FAILED(doc->GetText(MaxNativeFieldUtf16Units + 1, &text))) {
             f.known = false;
             return f;
         }
         f.text = QString::fromWCharArray(text, SysStringLen(text));
         SysFreeString(text);
-        if (f.text.size() >= 100001 || f.text.toUcs4().size() > 50000) {
+        if (!nativeFieldFits(f.text)) {
             f.text.clear();
             f.known = false;
             return f;
@@ -321,7 +321,8 @@ class WindowsAdapter final : public Adapter {
             return f;
         }
         BSTR before = nullptr, part = nullptr;
-        if (FAILED(prefix->GetText(100001, &before)) || FAILED(range->GetText(100001, &part))) {
+        if (FAILED(prefix->GetText(MaxNativeFieldUtf16Units + 1, &before)) ||
+            FAILED(range->GetText(MaxNativeFieldUtf16Units + 1, &part))) {
             SysFreeString(before);
             SysFreeString(part);
             f.known = false;
@@ -340,6 +341,8 @@ class WindowsAdapter final : public Adapter {
   public:
     WriteResult replace(const Field &expected, const QString &text, int caret,
                  const WriteAuthorization &authorize) override {
+        if (!nativeFieldFits(text) || caret < 0 || caret > text.size())
+            return {false, {}, WriteRejection::InvalidRequest};
         if (!authorize || !sameTarget(expected, readExpected(expected)))
             return {};
         auto e = validated_;

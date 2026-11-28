@@ -5,6 +5,7 @@ This table describes tested fixtures, not blanket support for applications.
 | Environment | Evidence | Limits |
 |---|---|---|
 | Debian 13 / GNOME X11 | Local GTK entry and end-to-end service probes have passed. | Plain single-line editable fields. Shared-desktop focus can be interrupted by other apps. Browser/editor matrix pending. |
+| Debian 13 / packaged install | APT clean install, same-version reinstall, upgrade from an earlier build and purge passed in a Debian 13 slim container. The test account's data survived reinstall, upgrade and purge. The AppImage also launched on Debian with a clean environment. | Container launch used Qt offscreen. The versioned upgrade used a test-only package version. |
 | Debian X11 / GNOME Text Editor 48.3 | The user reported that live correction did not run. Metadata confirms a multiline editable text widget. | The current adapter supports single-line fields. GTK's full-buffer setter marks the edit irreversible, so a local range editing path is needed. |
 | Debian X11 / Helium 0.12.4.1 | The user's failure reproduced in a temporary browser profile with an allowed rule and focused HTML input. The password control remained unchanged. | The tested browser exposed its window but no editable field to AT-SPI, including with forced renderer accessibility. |
 | Debian X11 / Chrome 151.0.7922.173 | With forced renderer accessibility, a temporary browser profile exposed the focused HTML input. The typed typo remained unchanged. | The browser input did not expose the AT-SPI EditableText interface in that test. |
@@ -12,8 +13,8 @@ This table describes tested fixtures, not blanket support for applications.
 | Private Debian X11 / compiled Reword browser host | Helium and Chrome corrected English and Persian, passed alternating in-place retries, notified the form of range changes, honored page vetoes and restored a correction with the configured Undo shortcut. | Opt-in Linux host with a fixture extension. Desktop global shortcut delivery, ordinary browser profiles, rich fields and Windows registration remain open. |
 | Private Debian X11 / physical browser Undo | The opt-in Helium and Chrome fixtures restored text using physical default and custom Undo while the GUI ran. The GUI retained Pause and regained Undo after restore or Pause. | Temporary browser profiles using the development host. Ordinary browser profiles and the Windows route remain open. |
 | Private Debian X11 / unpacked Chromium extension | Helium and Chrome kept a site unchanged before registration, corrected and restored a word after registration, and stopped forwarding requests when the site was disabled. | Temporary profiles with the loopback test permission pre-granted. The browser permission prompt and normal profile installation are separate checks. |
-| Linux browser host registration | The native command registered the host, updated its executable path and removed its own manifest in temporary browser data directories. Helium and Chrome launched the registered host. | Manual opt-in registration. Windows registration remains open. |
-| Linux package browser runtime | Helium launched the host from an extracted `.deb` and Chrome launched it from an extracted AppImage, with developer library paths removed. Correction, Undo and the site gate passed. | Temporary browser profiles. AppImage registration requires a persistent extraction. Normal desktop installation and upgrade testing remain open. |
+| Linux browser host registration | The native command registered the host, updated its executable path and removed its own manifest in temporary browser data directories. Helium and Chrome launched the registered host. | Manual opt-in registration with test profiles. |
+| Linux package browser runtime | Helium launched the host from an extracted `.deb` and Chrome launched it from an extracted AppImage, with developer library paths removed. Correction, Undo and the site gate passed. | Temporary browser profiles. AppImage registration requires a persistent extraction. |
 | Debian X11 / YukiGram 7.1.5.0 (Flatpak) | The user reported live correction did not run with Automatic selected. | The message field has no confirmed writable native path. |
 | Private Debian X11 / IBus 1.5.32 | A fixed-word test engine corrected text in GNOME Text Editor 48.3 and preserved the reference text. In Helium, the test engine corrected its own preedit composition before committing it. The HTML password control kept its original text. | Diagnostic engine only. Helium sent key events and accepted composition but did not send surrounding text or report field purpose to the engine during the test. YukiGram and the production correction policies remain unverified on this path. |
 | Private Debian X11 / compiled Reword IBus engine and GUI | GNOME Text Editor 48.3 corrected English and Persian. Independent language switches, alternating retry, Pause and Resume, per-app denial, 25 ms English key spacing, and live Undo passed. The native Undo also worked in a GTK single-line control before and after the editor. | Opt-in development target. Undo requires a current surrounding-text observation. Selected-text correction, live editing in Helium and YukiGram, and normal-desktop installation remain open. |
@@ -25,7 +26,7 @@ This table describes tested fixtures, not blanket support for applications.
 | GNOME Wayland / Fcitx5 / GTK3 GtkEntry | Real input passed first/second/third, live Undo, code-span protection, pause and password exclusion. | This GTK3 input module does not expose the selection anchor; selected-text correction is skipped. Use the workspace. |
 | Windows x64 / hosted Windows runner | CI at 03069a1 passed build, automated tests, installed-file hashes, native-platform clean-PATH launch/uninstall and native Win32 field/password/hotkey probes. | Physical Windows 10/11 UI and browser/editor coverage pending. |
 | Windows x64 / Chrome with the Reword GUI | CI at e674033 passed live correction, default and custom Undo, Pause during a browser correction, and native correction and Undo after switching to a Win32 editor. | Temporary profile and development build. Normal profile setup and physical Windows 10/11 use remain open. |
-| Windows x64 / installed Chrome integration | CI at 50cc14d passed clean-PATH correction and Undo using the installed host and extension. Reinstall preserved registrations and data, and uninstall removed its registrations while preserving user data. | Silent setup on a hosted runner and a temporary Chrome profile. Chromium registration was checked, with Chromium runtime and ordinary desktop use still open. |
+| Windows x64 / installed Chrome integration | CI at ee1ab52 passed correction and Undo using the installed host and extension, site revocation, and native editing after switching apps. The installer checks also covered reinstall and uninstall with data preservation. | Silent setup on a hosted runner and a temporary Chrome profile. Chromium runtime and ordinary Windows 10/11 desktop use still need verification. |
 | Internal workspace | Qt Quick tests verify correction/history, stale-result rejection, limits, pause/cancellation and saved markup never requesting HTTP/HTTPS. | Offline rules are conservative; no semantic rewriting. |
 
 ## Native boundaries
@@ -34,6 +35,11 @@ AT-SPI supports GtkEntry-style single-line fields, including TEXT roles marked
 SINGLE_LINE. Rich/multiline fields are not rewritten wholesale. Windows requires
 a non-password Edit control with bounded, verifiable text access, using UI
 Automation or the standard Win32 Edit fallback. Missing capabilities fail closed.
+
+On the X11 AT-SPI and Windows native paths, the selection itself is limited to
+50,000 Unicode characters. Reword can verify an enclosing field of up to
+100,000 characters when the application supports it. An edit that would
+exceed the enclosing-field limit is refused before replacement.
 
 On Windows, automatic correction in Chrome and Chromium uses the Reword
 browser extension. Enable the browser in Reword's Applications settings
@@ -71,6 +77,18 @@ python3 scripts/test-native-linux.py
 /usr/bin/python3 scripts/test-native-wayland.py --fixture qt
 /usr/bin/python3 scripts/test-native-wayland.py --fixture gtk
 ```
+
+For the ordinary YukiGram X11 session, use an extracted AppDir on a desktop
+with accessibility already enabled. Run the command, then focus an unsent
+test draft within four seconds.
+
+```sh
+python3 scripts/probe-x11-field.py /path/to/Reword.AppDir io.github.yukigram
+```
+
+The command prints capability flags. `inputMethodTarget` means the helper
+could verify a matching multiline field witness. The probe requests metadata
+only. Range editing, retry and Undo need a separate test on the draft.
 
 The optional IBus experiment requires IBus and its GTK modules, GNOME Text
 Editor, Helium, and Python GObject bindings. Run it with the same private X11
@@ -190,10 +208,17 @@ each site where you want automatic correction.
 
 ### Register from the Linux packages
 
-For a Debian package built with the browser host option, run
-`reword-browser-host --register-browser "/path/to/browser data"` and load
-`/opt/reword/usr/share/reword/browser/chromium` as the unpacked extension.
-The registration is per user and is an explicit command.
+For a Debian package built with the browser host option, open the browser
+once to create its profile and then quit it. Run `reword-browser-host
+--register-browser helium` for Helium, or use `chrome` or `chromium`.
+Load `/opt/reword/usr/share/reword/browser/chromium` as the unpacked
+extension. The command writes only Reword's native host manifest for
+the current account.
+
+The browser names resolve under `XDG_CONFIG_HOME` (usually `~/.config`).
+For a custom or sandboxed profile, pass the actual browser data directory
+instead of the browser name. You can find it by opening the browser's
+version page and taking the parent of **Profile Path**.
 
 For the AppImage, extract it once to a persistent directory to use the
 browser feature. In that directory, run the bundled launcher and load
@@ -202,7 +227,7 @@ used normally for the desktop app.
 
 ~~~sh
 /path/to/Reword-0.1.0-x86_64.AppImage --appimage-extract
-./squashfs-root/usr/bin/reword-browser-launcher --register-browser "/path/to/browser data"
+./squashfs-root/usr/bin/reword-browser-launcher --register-browser helium
 ~~~
 
 Choose `squashfs-root/usr/share/reword/browser/chromium` in the

@@ -12,6 +12,8 @@
 namespace {
 bool writeFrame(const QJsonObject &frame) {
     auto bytes = QJsonDocument(frame).toJson(QJsonDocument::Compact) + '\n';
+    if (bytes.size() > reword::NativeFrameMaxBytes)
+        return false;
     qsizetype done = 0;
     while (done < bytes.size()) {
         auto count = write(STDOUT_FILENO, bytes.constData() + done, bytes.size() - done);
@@ -54,7 +56,7 @@ int main(int argc, char **argv) {
             if (n < 0)
                 break;
             pending.append(buffer, n);
-            if (pending.size() > 1024 * 1024) {
+            if (pending.size() > reword::NativeFrameMaxBytes) {
                 app.exit(2);
                 return;
             }
@@ -89,10 +91,12 @@ int main(int argc, char **argv) {
                 } else if (operation == "poll") {
                     const auto update = adapter->poll();
                     result = {{"action", update.action}, {"changed", update.changed}};
+                    if (update.changed && update.action.isEmpty())
+                        result.insert("metadata", reword::encodeField(adapter->inspect(false)));
                 } else if (operation == "replace-observed") {
                     auto text = o["text"].toString();
                     int caret = o["caret"].toInt(-1);
-                    bool bounded = text.size() <= 200000 && text.toUcs4().size() <= 100000 &&
+                    bool bounded = reword::nativeFieldFits(text) &&
                                    caret >= 0 && caret <= text.size();
                     reword::WriteResult edit{false, {}, reword::WriteRejection::InvalidRequest};
                     if (bounded && pending.isEmpty())

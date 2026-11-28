@@ -208,7 +208,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Reword-Windows
-          path: dist/Reword-Setup-0.1.0.exe
+          path: dist/Reword-Setup-*.exe
+          if-no-files-found: error
       - name: Native Windows field and shortcut probe
         shell: pwsh
         run: |

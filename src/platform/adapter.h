@@ -2,10 +2,20 @@
 #include "core/core.h"
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 namespace reword {
 using WriteAuthorization = std::function<bool()>;
 inline constexpr int WriteAuthorizationBudgetMs = 50;
+// Native providers may need the whole field to verify a smaller selected edit.
+inline constexpr int MaxNativeFieldCharacters = 2 * MaxPassageCharacters;
+inline constexpr int MaxNativeFieldUtf16Units = 2 * MaxNativeFieldCharacters;
+
+inline bool nativeFieldFits(const QString &text) {
+    return text.size() <= MaxNativeFieldCharacters ||
+           (text.size() <= MaxNativeFieldUtf16Units &&
+            text.toUcs4().size() <= MaxNativeFieldCharacters);
+}
 
 // Fixed retry trace codes. Only this enum crosses the helper boundary on rejection.
 enum class WriteRejection {
@@ -45,6 +55,7 @@ struct InputMethodTarget {
 struct AdapterPoll {
     QString action;
     bool changed = false;
+    std::optional<Field> metadata;
 };
 
 class Adapter {
@@ -80,7 +91,7 @@ class Adapter {
         auto action = takeAction();
         // A shortcut must not consume a pending field change.
         const bool fieldChanged = action.isEmpty() && changed();
-        return {std::move(action), fieldChanged};
+        return {std::move(action), fieldChanged, std::nullopt};
     }
     virtual bool shortcuts(const QString &, const QString &, const QString &) {
         return false;

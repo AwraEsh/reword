@@ -12,7 +12,7 @@ class LinuxProxy final : public Adapter {
         if (!healthy_)
             return {};
         auto bytes = QJsonDocument(input).toJson(QJsonDocument::Compact) + '\n';
-        if (bytes.size() > 1024 * 1024) {
+        if (bytes.size() > NativeFrameMaxBytes) {
             healthy_ = false;
             child_.kill();
             return {};
@@ -26,7 +26,7 @@ class LinuxProxy final : public Adapter {
         int challenges = 0;
         while (time.elapsed() < NativeRequestTimeoutMs) {
             pending_ += child_.readAllStandardOutput();
-            if (pending_.size() > 1024 * 1024)
+            if (pending_.size() > NativeFrameMaxBytes)
                 break;
             auto end = pending_.indexOf('\n');
             if (end >= 0) {
@@ -96,7 +96,11 @@ class LinuxProxy final : public Adapter {
     }
     AdapterPoll poll() override {
         const auto response = request({{"operation", "poll"}});
-        return {response["action"].toString(), response["changed"].toBool()};
+        AdapterPoll update{response["action"].toString(), response["changed"].toBool(),
+                           std::nullopt};
+        if (update.changed && update.action.isEmpty() && response["metadata"].isObject())
+            update.metadata = decodeField(response["metadata"].toObject());
+        return update;
     }
     InputMethodTarget inputMethodTarget() override {
         const auto target = request({{"operation", "input-method-target"}});

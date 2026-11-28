@@ -103,8 +103,10 @@ int main(int argc, char **argv) {
                                              store.value("pauseShortcut").toString()}, revision};
         });
         const auto combined = measure([&] { return store.shortcutSettings(); });
+        const auto cached = measure([&] { return store.pollShortcutSettings(); });
         std::cout << QJsonDocument(QJsonObject{{"samples", samples}, {"correct", correct},
-                                             {"separateReadsCpuMs", separate}, {"singleReadCpuMs", combined}})
+                                             {"separateReadsCpuMs", separate}, {"singleReadCpuMs", combined},
+                                             {"cachedReadCpuMs", cached}})
                          .toJson(QJsonDocument::Indented).constData();
         return correct ? 0 : 1;
     }

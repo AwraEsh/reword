@@ -7,6 +7,7 @@
 #include <cstring>
 static GtkWidget *entry;
 static std::string pending;
+static bool delayNextEdit = false;
 static gboolean command(gpointer) {
     char b[512];
     for (;;) {
@@ -29,6 +30,8 @@ static gboolean command(gpointer) {
             g_free(encoded);
         } else if (s == "password")
             gtk_entry_set_visibility(GTK_ENTRY(entry), FALSE);
+        else if (s == "delay-next-edit")
+            delayNextEdit = true;
         else if (s == "plain")
             gtk_entry_set_visibility(GTK_ENTRY(entry), TRUE);
         else if (s == "quit")
@@ -38,6 +41,8 @@ static gboolean command(gpointer) {
             gtk_editable_set_position(GTK_EDITABLE(entry), -1);
         } else if (s.rfind("cursor:", 0) == 0)
             gtk_editable_set_position(GTK_EDITABLE(entry), std::stoi(s.substr(7)));
+        else if (s.rfind("select-prefix:", 0) == 0)
+            gtk_editable_select_region(GTK_EDITABLE(entry), 0, std::stoi(s.substr(14)));
         else if (s == "select-all")
             gtk_editable_select_region(GTK_EDITABLE(entry), 0, -1);
     }
@@ -66,6 +71,13 @@ int main(int argc, char **argv) {
     auto window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(window), "Reword integration test");
     entry = gtk_entry_new();
+    g_signal_connect(entry, "changed", G_CALLBACK(+[](GtkEditable *, gpointer) {
+                         if (delayNextEdit) {
+                             delayNextEdit = false;
+                             g_usleep(180000);
+                         }
+                     }),
+                     nullptr);
     gtk_container_add(GTK_CONTAINER(window), entry);
     gtk_entry_set_text(GTK_ENTRY(entry), "teh ");
     gtk_editable_set_position(GTK_EDITABLE(entry), 4);

@@ -21,7 +21,7 @@ from active_cleanup import cleanup_owned
 from active_history import HistoryCheck
 from process_metrics import read_child_pids
 from main_thread_metrics import MainThreadSeries
-from retry_diagnostics import RetryDiagnostics
+from retry_diagnostics import LiveLatencySegments, RetryDiagnostics
 from active_budget import enforce_budget
 
 
@@ -70,6 +70,7 @@ def run_owned(args):
                        QT_QUICK_BACKEND='software', QT_QPA_PLATFORMTHEME='',
                        REWORD_RETRY_DIAGNOSTICS='1')
     retry_diagnostics = RetryDiagnostics()
+    latency_segments = LiveLatencySegments()
     evidence = Evidence()
     metadata = {'scope': 'owned-X11-development-workload',
                 'productReleaseAccepted': False,
@@ -155,19 +156,19 @@ def run_owned(args):
 
     original, corrected = 'im here with teh book', 'I am here with the book'
 
-    def selected(undo=True, source=original, result=corrected):
+    def selected(undo=True, source=original, result=corrected, unselected_suffix=''):
         metadata['stage'] = 'selected-source'
         before = history_check.latest_id()
-        client.command('text:' + source)
-        client.command('select-all')
-        evidence.expect_text(source, client.snapshot())
+        client.command('text:' + source + unselected_suffix)
+        client.command(f'select-prefix:{len(source)}' if unselected_suffix else 'select-all')
+        evidence.expect_text(source + unselected_suffix, client.snapshot())
         # GTK acknowledges commands before all AT-SPI text/caret events have
         # reached the helper. Let that synthetic setup settle before invoking
         # the user's shortcut; live word latency has no such added delay.
         settle(.12)
         desktop.shortcut('fix')
         metadata['stage'] = 'selected-result'
-        client.wait_text(result)
+        client.wait_text(result + unselected_suffix)
         metadata['stage'] = 'selected-history'
         wait(lambda: history_check.inserted_after(before, source, result))
         evidence.counter('selected-fix')
@@ -176,7 +177,7 @@ def run_owned(args):
         if undo:
             metadata['stage'] = 'selected-undo'
             desktop.shortcut('undo')
-            client.wait_text(source)
+            client.wait_text(source + unselected_suffix)
             evidence.counter('selected-undo')
 
     def live():
@@ -210,6 +211,8 @@ def run_owned(args):
                 if len(changes) < 5 or changes[0][0] != before + 1:
                     raise WorkloadFailure('fixture-protocol')
                 evidence.latency(changes[-1][1] - changes[3][1])
+                drain_diagnostics()
+                latency_segments.observe(changes[3][1], changes[-1][1], retry_diagnostics.events)
                 evidence.counter('live-first' if attempt == 1 else 'live-third')
             if attempt != 3:
                 client.command('text:')
@@ -302,6 +305,9 @@ def run_owned(args):
         suffix = ' ' + 'a' * (49998 - len(original) - 1)
         selected(undo=False, source=original + suffix, result=corrected + suffix)
         evidence.counter('selection-limit-control')
+        tail = ' ' + 'a' * (50000 - len(original) - 1)
+        selected(unselected_suffix=tail)
+        evidence.counter('selection-expands-large-field')
         oversized = original + suffix + 'aaa'
         metadata['stage'] = 'oversized-selection'
         count = history()
@@ -335,6 +341,7 @@ def run_owned(args):
             if cancelled:
                 evidence.fail('cancelled')
             metadata['finishedUtc'] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            metadata['liveLatencySegments'] = latency_segments.report()
             publish()
         finally:
             for number, handler in previous_handlers.items():

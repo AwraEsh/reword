@@ -49,18 +49,22 @@ class CoreTest : public QObject {
     void shortcutSettingsPairKeysWithCurrentRevision() {
         QTemporaryDir data;
         Store reader(data.path()), writer(data.path());
-        const auto initial = reader.shortcutSettings();
+        const auto initial = reader.pollShortcutSettings();
         QCOMPARE(initial.keys, (QStringList{"Ctrl+Alt+R", "Ctrl+Alt+Z", "Ctrl+Alt+Shift+P"}));
         QCOMPARE(initial.revision, 0);
         writer.setCorrectionOption("undoShortcut", "Ctrl+Alt+K");
-        const auto changed = reader.shortcutSettings();
+        const auto changed = reader.pollShortcutSettings();
         QCOMPARE(changed.keys, (QStringList{"Ctrl+Alt+R", "Ctrl+Alt+K", "Ctrl+Alt+Shift+P"}));
         QCOMPARE(changed.revision, initial.revision + 1);
         QVERIFY(!reader.restoreShortcuts(changed.keys, initial.revision, initial.keys));
         QVERIFY(reader.restoreShortcuts(changed.keys, changed.revision, initial.keys));
-        const auto restored = writer.shortcutSettings();
+        const auto restored = reader.pollShortcutSettings();
         QCOMPARE(restored.keys, initial.keys);
         QCOMPARE(restored.revision, changed.revision + 1);
+        QCOMPARE(writer.pollShortcutSettings().keys, initial.keys);
+        reader.setValue("fixShortcut", "Ctrl+Alt+F");
+        QCOMPARE(reader.pollShortcutSettings().keys[0], QString("Ctrl+Alt+F"));
+        QCOMPARE(writer.pollShortcutSettings().keys[0], QString("Ctrl+Alt+F"));
     }
     void nativePolicyObservesCrossConnectionChanges() {
         QTemporaryDir data;
@@ -69,10 +73,12 @@ class CoreTest : public QObject {
         constexpr qint64 now = 1000;
         auto policy = reader.nativePolicy(app, now);
         QCOMPARE(policy.mode, ApplicationMode::Disabled);
+        QVERIFY(!policy.discovered);
         QCOMPARE(policy.revision, 0);
         QVERIFY(policy.browsers);
         QVERIFY(!policy.paused);
         writer.discover(app, "Synthetic browser");
+        QVERIFY(reader.nativePolicy(app, now).discovered);
         writer.decide(app, "shortcut");
         writer.setCorrectionOption("browsers", false);
         writer.setCorrectionOption("pauseUntil", now + 1);
@@ -90,6 +96,7 @@ class CoreTest : public QObject {
         writer.removeApplication(app);
         policy = reader.nativePolicy(app, now);
         QCOMPARE(policy.mode, ApplicationMode::Disabled);
+        QVERIFY(!policy.discovered);
         QCOMPARE(policy.revision, 6);
     }
     void optionsObserveOtherConnectionChangesWithoutCaching() {

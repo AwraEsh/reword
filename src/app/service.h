@@ -38,7 +38,7 @@ class Service : public QObject {
     std::unique_ptr<QLockFile> jobLock_;
     void clearJobTarget();
     void cancelNativeJob();
-    void traceRetry(int reason) const;
+    void traceRetry(int reason, qint64 observedAt = -1) const;
     int observationFailureReason(const Field &expected, int reason);
     void resetRetry(int reason = 3);
     void resetObservation(int reason = 3);
@@ -48,7 +48,7 @@ class Service : public QObject {
     enum class ReadPurpose { Explicit, Live };
     static bool fieldAllowed(const Field &field, const NativePolicy &policy, ReadPurpose purpose);
     Field permitted(const Field *expected = nullptr, ReadPurpose purpose = ReadPurpose::Explicit,
-                    bool *metadataOnly = nullptr);
+                    bool *metadataOnly = nullptr, const std::optional<Field> &metadata = {});
     bool policyCurrent(const Field &field, qint64 revision, quint64 cancellation,
                        ReadPurpose purpose = ReadPurpose::Explicit);
     void fixSelection();

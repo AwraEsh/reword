@@ -23,6 +23,10 @@ namespace reword {
 template <class T> using GRef = std::unique_ptr<T, decltype(&g_object_unref)>;
 class LinuxAdapter final : public Adapter {
     static constexpr int LockQueryTimeoutMs = 100;
+    static constexpr int AccessibilityTimeoutMs = 80;
+    static constexpr int AccessibilityStartupTimeoutMs = 100;
+    static constexpr int LargeWriteReplyTimeoutMs = 400;
+    static constexpr qsizetype LargeWriteLength = 16 * 1024;
     // AT-SPI and D-Bus are separate providers. Give their verification a
     // bounded window of its own without accepting a late policy decision.
     static constexpr int WriteRecheckBudgetMs = 250;
@@ -124,11 +128,8 @@ class LinuxAdapter final : public Adapter {
         const bool focusChanged = QString::fromUtf8(e->type).startsWith("object:state-changed:focused");
         if (focusChanged || e->source == self->validated_.get())
             ++self->fieldEvents_;
-        if (focusChanged && e->detail1) {
-            if (self->focus_)
-                g_object_unref(self->focus_);
-            self->focus_ = ATSPI_ACCESSIBLE(g_object_ref(e->source));
-        }
+        if (focusChanged && e->detail1)
+            g_set_object(&self->focus_, e->source);
         g_boxed_free(ATSPI_TYPE_EVENT, e);
     }
     static void dispatchPendingEvents() {
@@ -235,7 +236,7 @@ class LinuxAdapter final : public Adapter {
             return;
         qputenv("AT_SPI_BUS_ADDRESS", address.value().toUtf8());
         atspi_init();
-        atspi_set_timeout(80, 100);
+        atspi_set_timeout(AccessibilityTimeoutMs, AccessibilityStartupTimeoutMs);
         available_ = true;
         listener_ = atspi_event_listener_new(event, this, nullptr);
         for (auto event : fieldEventTypes_)
@@ -277,10 +278,19 @@ class LinuxAdapter final : public Adapter {
         return changed;
     }
     Field inspect(bool includeText) override {
+        GRef<AtspiAccessible> before(focus_ ? ATSPI_ACCESSIBLE(g_object_ref(focus_)) : nullptr,
+                                    g_object_unref);
         auto field = snapshot(includeText, nullptr);
         if (!includeText && !wayland_) {
             const auto app = foregroundApplication();
             if (!app.isEmpty() && field.app != app) {
+                // A window change can leave the old provider cached without a
+                // matching focus event. A same-app shortcut grab is temporary.
+                if (before && before.get() == focus_) {
+                    g_clear_object(&focus_);
+                    lastScan_.invalidate();
+                    dirty_ = true;
+                }
                 // Application consent needs only executable identity. A window
                 // without a validated text provider never becomes editable.
                 field = {};
@@ -351,6 +361,10 @@ class LinuxAdapter final : public Adapter {
         // AT-SPI calls can dispatch focus events. Pin this object for the whole
         // snapshot so metadata and text cannot follow different focus_ values.
         GRef<AtspiAccessible> target(ATSPI_ACCESSIBLE(g_object_ref(focus_)), g_object_unref);
+        auto obj = ATSPI_OBJECT(target.get());
+        const auto id = QString::fromUtf8(obj->app->bus_name) + QString::fromUtf8(obj->path);
+        if (expected && id != expected->id)
+            return {};
         GError *error = nullptr;
         auto pid = atspi_accessible_get_process_id(target.get(), &error);
         if (error) {
@@ -362,10 +376,9 @@ class LinuxAdapter final : public Adapter {
         f.app = QFileInfo(QString("/proc/%1/exe").arg(pid)).symLinkTarget();
         if (f.app.isEmpty() || (pid == getpid() || pid == getppid()))
             return Field{};
-        auto obj = ATSPI_OBJECT(target.get());
-        f.id = QString::fromUtf8(obj->app->bus_name) + QString::fromUtf8(obj->path);
-        if (expected && (f.id != expected->id || f.app != expected->app))
+        if (expected && f.app != expected->app)
             return {};
+        f.id = id;
         if (multiline)
             atspi_accessible_clear_cache_single(target.get());
         if (!readEligibility(target.get(), f, multiline))
@@ -387,7 +400,7 @@ class LinuxAdapter final : public Adapter {
             return f;
         }
         int count = atspi_text_get_character_count(text.get(), &error);
-        if (error || count < 0 || count > 50000) {
+        if (error || count < 0 || count > MaxNativeFieldCharacters) {
             if (error)
                 g_error_free(error);
             f.known = false;
@@ -430,6 +443,8 @@ class LinuxAdapter final : public Adapter {
   public:
     WriteResult replace(const Field &expected, const QString &newText, int caret,
                  const WriteAuthorization &authorize) override {
+        if (!nativeFieldFits(newText) || caret < 0 || caret > newText.size())
+            return {false, {}, WriteRejection::InvalidRequest};
         auto current = readExpected(expected);
         if (!sameTarget(expected, current) || !validated_)
             return {false, {}, WriteRejection::TargetChanged};
@@ -479,8 +494,16 @@ class LinuxAdapter final : public Adapter {
         if (g_main_context_pending(nullptr))
             return {false, {}, WriteRejection::FinalBacklog};
         GError *error = nullptr;
+        const bool largeWrite =
+            std::max(expected.text.size(), newText.size()) >= LargeWriteLength;
+        // GTK can commit a large entry update before returning from the
+        // method. Give that one reply more time after all write checks pass.
+        if (largeWrite)
+            atspi_set_timeout(LargeWriteReplyTimeoutMs, AccessibilityStartupTimeoutMs);
         bool ok = atspi_editable_text_set_text_contents(editable.get(),
                                                         replacement.constData(), &error);
+        if (largeWrite)
+            atspi_set_timeout(AccessibilityTimeoutMs, AccessibilityStartupTimeoutMs);
         if (error) {
             g_error_free(error);
             return {false, {}, WriteRejection::ProviderError};

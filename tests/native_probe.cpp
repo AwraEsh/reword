@@ -120,6 +120,25 @@ int main(int argc, char **argv) {
         replacedWithSlowProvider.after.text != "the " || replacedWithSlowProvider.after.caret != 4)
         return fail("Guarded replacement failed with a responsive but slow lock provider.");
     f = adapter->readExpected(f);
+    if (!fixtureSnapshot("delay-next-edit", "DATA:dGhlIA=="))
+        return fail("The fixture did not arm the delayed write reply.");
+    const QString longText(reword::MaxPassageCharacters + 2, QLatin1Char('a'));
+    const auto longEdit = adapter->replace(f, longText, longText.size(), allow);
+    if (!longEdit) {
+        QThread::msleep(250);
+        if (adapter->readExpected(f).text == longText &&
+            longEdit.rejection == reword::WriteRejection::ProviderError)
+            return fail("GTK changed the text but the large write reply timed out.");
+        return fail("The guarded large replacement failed.");
+    }
+    if (longEdit.after.id != f.id || longEdit.after.text != longText ||
+        longEdit.after.caret != longText.size())
+        return fail("The delayed large write was not fully confirmed.");
+    f = longEdit.after;
+    const auto restored = adapter->replace(f, "the ", 4, allow);
+    if (!restored || restored.after.text != "the " || restored.after.caret != 4)
+        return fail("The large replacement could not be restored.");
+    f = restored.after;
     bool passwordObserved = false;
     if (adapter->replace(f, "WRONG", 5, [&] {
             passwordObserved = fixtureSnapshot("password", "DATA:dGhlIA==");
@@ -133,5 +152,5 @@ int main(int argc, char **argv) {
     fixture.waitForBytesWritten();
     fixture.waitForFinished(2000);
     std::cout << "PASS: GTK rejects stale targets and denied, late or changed-target authorization; "
-                 "replacement with a delayed lock provider and password exclusion verified.\n";
+                 "delayed lock and large-write replies, restoration and password exclusion verified.\n";
 }

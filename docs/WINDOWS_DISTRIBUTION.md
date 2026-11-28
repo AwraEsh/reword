@@ -5,6 +5,42 @@ Users should not need a developer SDK or a separate Qt installation. The current
 CI builds an NSIS per-user `.exe`; ordinary Windows 10/11 desktop acceptance is
 still required before declaring it ready for general use.
 
+## Windows desktop evidence
+
+Hosted run 42898808225 at `ee1ab52` recorded 36 UI tests and 101 service
+tests with zero failures. Its installed Chrome report confirmed correction
+and Undo on an enabled site, zero native live attempts after revocation,
+and correction and Undo after switching back to the Win32 editor.
+Review of the captured UI confirmed that the long consent label wrapped
+with all three actions visible, Pause retained a visible keyboard focus
+outline, and the populated Applications page kept its rule controls visible.
+Local copies are in `.deps/windows-ee1ab52-acceptance/`.
+[Hosted run](https://github.com/AwraEsh/reword/actions/runs/42898808225).
+
+The two registered local VirtualBox guests are inaccessible. Interactive
+setup and Tray checks still need a usable Windows desktop. On that desktop,
+verify the setup wizard, Tray Pause and Resume, consent reminder choices,
+correction and Undo in a native editor and Chrome, and launch at 100% and
+150% display scaling. Use the same installer and record its SHA-256 with
+the results.
+
+## Installer material at ee1ab52
+
+The hosted stage audit listed 1,325 files, 94 matched binaries and 158
+metadata files. All retained metadata files matched their recorded hashes.
+The ordinary PE import closure completed with no missing or ambiguous
+imports on the runner. Mesa and D3DCompiler matched the previously
+verified Qt SDK archive members.
+
+The Hunspell DLL matched the SHA-256 in this run's cached-package SPDX
+record. The retained Hunspell and libiconv source archives matched their
+recorded SHA-512 values. The recipe files matched the same SPDX records,
+including the four updated libiconv files from the checkout recorded by
+the runner. The Hunspell ABI record also identified that libiconv build.
+This verifies the relationships recorded by the build cache. The audit
+still flags missing VC runtime notice material and incomplete notice
+coverage. [Material receipt](evidence/windows-materials-ee1ab52.json).
+
 ## Build-material audit
 
 `scripts/package-windows.ps1` runs a read-only audit after deployment. It supplies

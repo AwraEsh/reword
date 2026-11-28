@@ -97,6 +97,7 @@ void Store::setCorrectionOption(const QString &key, const QVariant &value) {
     updateSetting(key, value, true);
 }
 void Store::updateSetting(const QString &key, const QVariant &value, bool invalidateCorrection) {
+    shortcutDataVersion_ = -1;
     QSqlQuery q(db_);
     q.prepare(
         "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value "
@@ -127,6 +128,20 @@ ShortcutSettings Store::shortcutSettings() const {
             settings.keys[index] = value.toString();
     }
     return settings;
+}
+ShortcutSettings Store::pollShortcutSettings() const {
+    QSqlQuery query("PRAGMA data_version", db_);
+    if (!query.next())
+        throw std::runtime_error("Cannot read local database version.");
+    const auto version = query.value(0).toLongLong();
+    query.finish();
+    // Record the version read before the snapshot. A concurrent commit will
+    // make the next poll reread the settings.
+    if (version != shortcutDataVersion_) {
+        cachedShortcuts_ = shortcutSettings();
+        shortcutDataVersion_ = version;
+    }
+    return cachedShortcuts_;
 }
 bool Store::restoreShortcuts(const QStringList &expected, qint64 revision,
                              const QStringList &previous) {
@@ -260,7 +275,7 @@ ApplicationMode Store::applicationMode(const QString &id) const {
     return q.next() ? modeForDecision(q.value(0).toString()) : ApplicationMode::Disabled;
 }
 NativePolicy Store::nativePolicy(const QString &id, qint64 now) const {
-    // All four values come from the same SQLite snapshot, including the revision.
+    // Application and settings values come from the same SQLite snapshot.
     QSqlQuery q(db_);
     q.prepare("SELECT (SELECT decision FROM applications WHERE id=?),"
               "(SELECT value FROM settings WHERE key='pauseUntil'),"
@@ -273,7 +288,7 @@ NativePolicy Store::nativePolicy(const QString &id, qint64 now) const {
     return {modeForDecision(q.value(0).toString()),
             pauseActive(decodeSetting(q.value(1).toByteArray(), 0).toLongLong(), now),
             decodeSetting(q.value(2).toByteArray(), Options{}.browsers).toBool(),
-            decodeSetting(q.value(3).toByteArray(), 0).toLongLong()};
+            decodeSetting(q.value(3).toByteArray(), 0).toLongLong(), !q.isNull(0)};
 }
 bool Store::allowed(const QString &id) const {
     return applicationMode(id) == ApplicationMode::Automatic;

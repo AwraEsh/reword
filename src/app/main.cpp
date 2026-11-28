@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
     app.setLayoutDirection(Qt::LeftToRight);
     app.setOrganizationName("Reword");
     app.setApplicationName("Reword");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(QStringLiteral(REWORD_VERSION));
     app.setQuitOnLastWindowClosed(false);
     QQuickStyle::setStyle("Basic");
     QString directory = qEnvironmentVariable("REWORD_DATA_DIR");

@@ -12,6 +12,9 @@ from package_provenance import DebianProvenance
 from package_qml import deploy_qml
 root=pathlib.Path(__file__).resolve().parents[1]
 build=root/'build'; dist=pathlib.Path(os.environ.get('REWORD_DIST_DIR', root/'dist')).resolve()
+version=(build/'reword-version.txt').read_text(encoding='ascii').strip()
+if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+ raise SystemExit('Expected a three-part version from the configured Reword build.')
 dist.mkdir(parents=True,exist_ok=True)
 appdir=dist/'Reword.AppDir'
 origins={}
@@ -134,7 +137,7 @@ if addon.exists():
 dependencies=', '.join(dict.fromkeys(dependencies))
 ibus_suggests='Suggests: ibus, ibus-gtk4\n' if ibus_engine else ''
 (debroot/'DEBIAN').mkdir();(debroot/'DEBIAN/control').write_text(f'''Package: reword
-Version: 0.1.0
+Version: {version}
 Section: utils
 Priority: optional
 Architecture: amd64
@@ -143,8 +146,8 @@ Depends: {dependencies}
 {ibus_suggests}Description: Offline spelling assistant for English and Persian
  Corrects text in permitted plain text fields and provides a writing workspace.
 ''')
-subprocess.run(['dpkg-deb','--root-owner-group','--build',str(debroot),str(dist/'reword_0.1.0_amd64.deb')],check=True)
+subprocess.run(['dpkg-deb','--root-owner-group','--build',str(debroot),str(dist/f'reword_{version}_amd64.deb')],check=True)
 if os.environ.get('APPIMAGETOOL'):
- env=dict(os.environ,ARCH='x86_64',VERSION='0.1.0')
- subprocess.run([env['APPIMAGETOOL'],str(appdir),str(dist/'Reword-0.1.0-x86_64.AppImage')],check=True,env=env)
+ env=dict(os.environ,ARCH='x86_64',VERSION=version)
+ subprocess.run([env['APPIMAGETOOL'],str(appdir),str(dist/f'Reword-{version}-x86_64.AppImage')],check=True,env=env)
 print('Packages staged in',dist)

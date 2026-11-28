@@ -22,13 +22,14 @@ void Service::cancelNativeJob() {
     if (jobRunning_ && nativeJob_ && !cancel_.load())
         cancel();
 }
-void Service::traceRetry(int reason) const {
+void Service::traceRetry(int reason, qint64 observedAt) const {
     if (!qEnvironmentVariableIsSet("REWORD_RETRY_DIAGNOSTICS"))
         return;
     QElapsedTimer clock;
     clock.start();
     std::fprintf(stderr, "RTRY %lld %d %d\n",
-                 static_cast<long long>(clock.msecsSinceReference()), reason, retryStart_);
+                 static_cast<long long>(observedAt < 0 ? clock.msecsSinceReference() : observedAt),
+                 reason, retryStart_);
     std::fflush(stderr);
 }
 int Service::observationFailureReason(const Field &expected, int reason) {
@@ -99,19 +100,29 @@ void Service::stop() {
     if (wasRunning)
         emit operationActive(false);
 }
-Field Service::permitted(const Field *expected, ReadPurpose purpose, bool *metadataOnly) {
-    auto f = adapter_->inspect(false);
+Field Service::permitted(const Field *expected, ReadPurpose purpose, bool *metadataOnly,
+                         const std::optional<Field> &metadata) {
+    if (purpose == ReadPurpose::Live && !metadata)
+        traceRetry(55);
+    auto f = metadata ? *metadata : adapter_->inspect(false);
+    if (purpose == ReadPurpose::Live)
+        traceRetry(56);
     if (f.app.isEmpty())
         return {};
     if (expected && (f.id != expected->id || f.app != expected->app))
         return {};
-    store_->discover(f.app, QFileInfo(f.app).fileName(), restrictedApp(f.app));
-    if (store_->shouldAsk(f.app) && (lastAsk_ != f.app || askDate_ != QDate::currentDate())) {
+    auto policy = store_->nativePolicy(f.app);
+    if (!policy.discovered) {
+        store_->discover(f.app, QFileInfo(f.app).fileName(), restrictedApp(f.app));
+        policy = store_->nativePolicy(f.app);
+    }
+    if (policy.mode == ApplicationMode::Disabled &&
+        (lastAsk_ != f.app || askDate_ != QDate::currentDate()) && store_->shouldAsk(f.app)) {
         lastAsk_ = f.app;
         askDate_ = QDate::currentDate();
         emit application(f.app, QFileInfo(f.app).fileName());
+        policy = store_->nativePolicy(f.app);
     }
-    const auto policy = store_->nativePolicy(f.app);
     if (!fieldAllowed(f, policy, ReadPurpose::Explicit))
         return {};
     if (purpose == ReadPurpose::Live &&
@@ -122,10 +133,14 @@ Field Service::permitted(const Field *expected, ReadPurpose purpose, bool *metad
         *metadataOnly = true;
         return f;
     }
+    if (purpose == ReadPurpose::Live)
+        traceRetry(57);
     auto read = adapter_->readExpected(f);
     if (read.id != f.id || read.app != f.app ||
         !fieldAllowed(read, store_->nativePolicy(f.app), purpose))
         return {};
+    if (purpose == ReadPurpose::Live)
+        traceRetry(58);
     return read;
 }
 bool Service::fieldAllowed(const Field &field, const NativePolicy &policy, ReadPurpose purpose) {
@@ -170,7 +185,7 @@ void Service::tick() {
     if (!adapter_ || !store_)
         return;
     try {
-        const auto [settings, revision] = store_->shortcutSettings();
+        const auto [settings, revision] = store_->pollShortcutSettings();
         if (settings != shortcutSettings_ ||
             (!wayland_ && !shortcutsHealthy_ && revision != shortcutRevision_)) {
             bool hadAttempt = !shortcutSettings_.isEmpty();
@@ -218,15 +233,19 @@ void Service::tick() {
                 emit state(description, shortcutsHealthy_);
             }
         }
+        QElapsedTimer pollStarted;
+        pollStarted.start();
         const auto update = adapter_->poll();
         if (handleNativeAction(update.action) || !update.changed)
             return;
+        if (update.metadata)
+            traceRetry(55, pollStarted.msecsSinceReference());
         Field jobTarget;
         jobTarget.app = nativeJobApp_;
         jobTarget.id = nativeJobField_;
         bool metadataOnly = false;
         auto f = permitted(jobRunning_ && nativeJob_ ? &jobTarget : nullptr,
-                           ReadPurpose::Live, &metadataOnly);
+                           ReadPurpose::Live, &metadataOnly, update.metadata);
         if (f.id.isEmpty()) {
             // The grab may have begun after the first shortcut poll, while
             // the provider was answering. Check before discarding Undo.
@@ -289,6 +308,7 @@ void Service::tick() {
         const auto completed = completedWords(old, f);
         if (completed.isEmpty())
             return;
+        traceRetry(59);
         const auto cancellation = cancellationRevision_.load();
         const auto operationRevision = store_->value("configRevision", 0).toLongLong();
         auto o = store_->options();
@@ -466,6 +486,11 @@ void Service::runText(QString input, bool native, Field field) {
                     QString updated = field.text;
                     updated.replace(field.selectionStart, field.selectionEnd - field.selectionStart,
                                     change.corrected);
+                    if (!nativeFieldFits(updated)) {
+                        traceRetry(25);
+                        emit message("The corrected field would exceed its size limit. Nothing was replaced.");
+                        return;
+                    }
                     const auto authorize = [&] {
                         return !deadline.hasExpired() && policyCurrent(current, revision, cancellation) &&
                                !deadline.hasExpired();

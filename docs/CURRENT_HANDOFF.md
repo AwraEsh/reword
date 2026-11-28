@@ -1,4 +1,351 @@
-# Current handoff — 2026-11-11
+# Current handoff — 2026-11-28
+
+## GitHub synchronization — 2026-11-28
+
+The surviving source tree has been synchronized with GitHub, including
+work completed after the previously published integration head `ee1ab52`
+and the unfinished package-version changes. Development is awaiting the
+remaining acceptance work below. This synchronization records source and
+status only. The last historical verification described below ran on
+November 12. No new build, test, installation or release was performed
+for this update.
+
+The original local Git metadata was missing on November 28. The surviving
+worktree's `.git` pointer referenced that missing metadata. Recovery used
+a fresh clone of the published repository and copied the surviving source
+and documentation onto its integration branch. Every previously tracked
+file was present. Unpublished local commit objects were unavailable, so
+their surviving changes are preserved together in a recovery commit.
+Historical short hashes below identify prior local work and may not resolve
+on GitHub. Build directories, dependencies, user profiles and local
+installers are excluded from this source synchronization.
+
+The most recent completed work adds standard Linux browser registration
+by name and separates selected-passage limits from enclosing-field limits.
+Controlled X11 and browser verification is recorded below. Browser site
+permission prompts and ordinary user profiles still need verification.
+YukiGram's message field still has no confirmed automatic correction path.
+
+The latest unfinished changes derive the application version and Linux
+and Windows installer names from the configured CMake project version.
+They also add Windows installer version metadata and update the installer
+acceptance script and CI artifact pattern. Their final build and Windows
+execution are unverified. The current project version remains `0.1.0`.
+
+Remaining work includes ordinary-desktop correction in YukiGram and the
+supported editor/browser integrations, current-source Windows checks,
+full verification of the package-version changes, final packages with all
+recent changes, and sustained testing of those exact packages. Historical
+preview downloads are earlier builds and do not contain this source
+snapshot. The package and source archives described below were local
+artifacts, and their continued availability has not been revalidated.
+
+## Browser registration on Linux
+
+The native host accepts `helium`, `chrome` and `chromium` for the standard
+browser data directories under `XDG_CONFIG_HOME`. It still accepts an
+explicit directory for custom profiles. It requires an existing profile
+owned by the current account. Registration and removal continue to check
+manifest ownership and preserve unrelated registrations.
+
+The new registration regression failed against the previous host and
+passed after the change. Installed Helium and Chrome each used the
+staged launcher and bundled extension in private profiles registered by
+browser name. Both corrected and restored text on an enabled site,
+and left it untouched before enabling and after disabling the site.
+The Chrome probe used a private non-default debugging profile after
+the first attempt timed out waiting for DevTools. The loopback site
+permission was pre-granted for both probes. This does not exercise the
+browser permission prompt or the user's usual profile.
+Receipts `.deps/linux-browser-profile/helium/report.json` and
+`.deps/linux-browser-profile/google-chrome-recheck/report.json`.
+
+## Selection and enclosing-field limits
+
+The controlled X11 probe reproduced a post-write confirmation failure
+when the resulting GTK entry contained 50,002 characters. The platform
+read used the passage limit for the whole field. The X11 and Windows
+native adapters now bound the enclosing field separately at 100,000
+Unicode characters. The 50,000-character passage limit is still applied
+to the selection and its corrected result. The native replacement
+rejects a field beyond its own limit before mutation. The local Linux
+pipe has a bounded 2 MiB frame to carry both versions of the field.
+
+The revised controlled X11 probe confirmed the larger field and restored
+its original. The Python workload and retry diagnostics suites passed.
+The first staged AppDir run stopped during the history burst after 38
+successful edits. Trace 38 shows that the pre-write authorization
+deadline expired on a subsequent short selection. The rejected
+selection remained unchanged. The new large-field case had not yet
+started. Receipts `.deps/linux-field-size-red.log` and
+`.deps/linux-field-size/report/report.json`. The Windows regression
+is in the native probe and still needs execution on Windows.
+
+The second 60-second active run passed all checks. The partial selection
+expanded its enclosing field from 50,000 to 50,002 characters, retained
+only the selected original and result in history, and restored the whole
+field with Undo. The workload also verified the in-limit full selection
+and oversized-selection rejection. It completed 20 cycles and 132
+selection edits with history. Word p95 was 32.1 ms over 42 samples,
+app CPU averaged 7.26% and helper CPU 4.95%. Cleanup completed without
+force. Receipt `.deps/linux-field-size/report-recheck/report.json`.
+
+## Linux package and source artifacts at `4dfff42`
+
+The bounded local build produced a 40 MiB Debian package and a 51 MiB
+AppImage in `.deps/package-4dfff42/`. Both contain the GUI and helper
+that passed the 60-second active workload. The extracted binaries and
+runtime manifests matched the build, including the browser host and
+IBus engine. The extracted Debian Fcitx addon matched its build as well.
+The Debian launcher and the AppImage's extract-and-run mode each
+launched offscreen and created a fresh database in a private session.
+The host APT simulation resolved the package without additional installs.
+The live host package database and Reword profile were outside this check.
+The same build's Qt/Fcitx probe passed on private GNOME Wayland, including
+live correction and Undo, selection history, password exclusion, pause
+and restart recovery. This exercised the build tree. Receipt
+`.deps/package-4dfff42/wayland-qt.log`.
+
+The runtime audit found 201 ELF objects and glibc 2.39 as the minimum.
+The matching Debian source tar contains 270 descriptor and source files
+across all 80 exact source identities for 136 binary components. The
+tar was reopened and every indexed file was checked for size and SHA-256.
+The combined authentication receipt pairs the assembled index and runtime
+manifest with 75 previously verified descriptor digests and five newly
+verified descriptors. Brotli, curl and expat matched a signed Debian
+security index. IBus and libxres matched Debian maintainer signatures.
+This source tar covers Debian runtime components. The separate AppImage
+runtime and final distribution checks remain open.
+The artifact checksums are in `SHA256SUMS` and `SOURCE-SHA256SUMS`
+under the package directory.
+
+## X11 replies for large selected edits
+
+The controlled GTK probe delays the write reply by 180 ms after updating
+the entry. With the previous 80 ms AT-SPI timeout, the probe reproduced
+the provider error and independently observed the 50,000-character
+replacement. The updated helper gives the submitted setter up to 400 ms
+when either the old or new field is at least 16,384 UTF-16 code units.
+The usual 80 ms timeout resumes immediately after the setter. The focus,
+authorization, read and confirmation checks retain their existing limits.
+
+The native cycle passed the delayed large replacement, restored the
+original text, and passed the normal authorization, retry, Undo and
+password checks. Receipts `.deps/linux-large-write-red.log` and
+`.deps/linux-large-write-green.log`.
+
+The 60-second active AppDir run passed. It corrected and saved the
+in-limit selection with a 50,000-character result, and rejected the
+oversized selection without inserting history. The run completed 20
+cycles, 131 selection corrections with history, and 21 selected-text
+Undo actions. Word p95 was 35.3 ms across 42 samples. App CPU averaged
+7.06%, helper CPU 4.80%, and cleanup completed without force.
+Receipt `.deps/linux-large-write/report/report.json`. This is a short
+isolated run. Final-binary soak and ordinary-desktop checks remain open.
+
+## X11 change polling
+
+On a changed poll with no pending shortcut, the Linux helper now returns
+field metadata with the change flag. This removes one round trip before
+the policy check. The service still checks application permission before
+requesting text, and the expected-target read and write checks are
+unchanged. A pending shortcut takes priority. Diagnostic timing includes
+the combined helper call.
+
+The focused service regression confirmed that a denied application causes
+no text read and that the permitted path avoids a separate metadata call.
+The controlled native probe passed discovery, alternating live correction,
+Undo, pause, selected-text correction and protected-field exclusion.
+Receipt `.deps/linux-combined-poll/native-probe.log`.
+
+The 60-second active AppDir run completed 20 cycles and measured a 50.0 ms
+word p95 over 42 samples. App CPU averaged 8.20% and helper CPU 5.29%.
+The run did not pass. Its final in-limit selection changed to the expected
+50,000-character result, but the provider reported an error (trace 47)
+and history was not inserted (trace 27). The previous candidate showed
+the same sequence. The next check should isolate a slow provider reply
+for the submitted AT-SPI write while preserving the short read and
+authorization limits.
+Receipt `.deps/linux-combined-poll/report/report.json`.
+
+## Two-hour X11 workload
+
+The `8f5ee96` AppDir completed 7,200 seconds of active typing in an
+isolated X11 desktop. The workload recorded 2,268 complete cycles, 2,269
+live correction and Undo sequences, 2,379 selected edits and history
+inserts, and both selection size checks. Cleanup completed without force.
+App CPU averaged 8.56%, helper CPU 6.44%, and app private memory grew
+1,312 KiB.
+
+The result failed the latency gate. Word p95 was 51.3 ms over 4,538
+samples, against a target below 50 ms. All samples matched a service
+decision. Stage p95 was 18 ms for metadata, 1 ms for initial policy, 22 ms
+for text read and follow-up policy, 1 ms for boundary detection and 12 ms
+for dictionary and decision. Stage percentiles describe different samples.
+Receipt `.deps/linux-native-read-soak-7200/report/report.json`.
+
+## X11 discovery after switching applications
+
+An AT-SPI target could stay cached after another executable became the
+foreground application. That blocked fallback discovery when the new
+application sent no field-focus event. When the foreground executable and
+provider disagree, the helper now drops the stale target and schedules a
+fresh scan. The foreground application remains visible for consent. An
+expected read also rejects a mismatched AT-SPI object before querying its
+provider process.
+
+An earlier attempt cleared the target on every focus-loss event. The
+controlled X11 suite found that this could discard Undo during a keyboard
+grab. The unchanged helper passed the same suite. The revised change
+requires an executable mismatch before clearing the cached target.
+The revised helper passed the controlled native cycle, including app
+discovery, retry, password exclusion, live Undo and selected-text
+Undo. Core, service and retry diagnostics also passed. The short packaged
+run of the superseded attempt timed out at selected-history and did not
+qualify that build. The revised helper still needs packaged latency and
+ordinary-desktop acceptance.
+
+## YukiGram compatibility investigation
+
+The installed Flatpak is YukiGram 7.1.5.0 on GNOME Platform 50. Its
+application executable contains Qt IBus, Fcitx and AT-SPI integration
+symbols and strings. This establishes candidate transports. The
+Telegram Desktop upstream composer uses a QTextEdit, which also makes
+the existing single-line AT-SPI write path unsuitable as a fallback.
+The current X11 session later exposed the YukiGram executable in the
+foreground. Both the baseline and updated helper detected it, but neither
+returned a stable editable field. The composer focus was not independently
+confirmed. No draft text was read or changed.
+
+To qualify the actual field, first check a focused synthetic draft
+with the helper's metadata-only `inspect` and `input-method-target`
+operations. Record only the field eligibility flags and whether the
+input-method target is valid. The current IBus engine permits the
+verified GNOME Text Editor path. Adding a YukiGram route requires a
+focused field witness and verified native range-edit and Undo behavior
+for that client.
+[YukiGram source](https://github.com/yukigram/yukigram) and
+[upstream composer](https://github.com/telegramdesktop/tdesktop/blob/dev/Telegram/SourceFiles/history/history_widget.cpp).
+
+## X11 native read timing
+
+The service and diagnostic parser suites passed. The instrumented 20 ms
+candidate completed the full 120-second X11 workload at 9.04% app CPU,
+6.79% helper CPU and 49.2 ms word p95. It recorded 39 complete live
+correction and Undo sequences, 149 selected edits, and both selection size
+checks. Cleanup completed without force.
+
+All 78 timed edits matched the service's timing events. The independent
+p95 figures were 19 ms for metadata, 1 ms for initial policy, 28 ms for
+the native text read and follow-up policy, 1 ms for word-boundary
+detection, and 12 ms for dictionary setup and the decision. The stages
+use millisecond timestamps and their percentiles describe different
+samples. Receipt `.deps/linux-native-read-profile/report/report.json`.
+This is one short, controlled pass. Multi-hour and ordinary-desktop
+acceptance remain open.
+
+## X11 polling interval experiment
+
+An X11-only 16 ms interval was tested against the 20 ms candidate.
+Core, service and retry diagnostics passed. The full 120-second workload
+completed 36 live correction and Undo sequences, 146 selection edits and
+both size checks. App CPU was 9.33%, helper CPU 7.19%, and word p95 was
+52.1 ms over 72 samples. The 20 ms candidate measured 8.80% app CPU
+and 50.3 ms p95. The 16 ms change was reverted.
+Receipt `.deps/linux-x11-poll16/report/report.json`.
+
+In the 16 ms run, p95 before the decision was 35.6 ms and p95 after it
+was 24.8 ms. Profile the native metadata, policy and text calls that
+precede the decision to identify where time is spent.
+
+## Shortcut polling
+
+The service checks SQLite's data version before rereading shortcut settings.
+Writes through its own connection invalidate the snapshot immediately.
+The cross-connection regression covers both a shortcut change and restoration
+after a registration conflict. Core, service and retry diagnostics passed.
+
+In the synthetic profile, 2,000 reads consumed 31.465 ms of CPU with the
+snapshot and 100.508 ms with the previous query. The 120-second X11 workload
+completed 39 live correction and Undo sequences, 149 selection corrections,
+and both size checks. App CPU averaged 8.80% and helper CPU 6.65%. The latency
+gate still failed at p95 50.3 ms across 78 samples. The owned desktop shut
+down cleanly. Receipts `.deps/linux-shortcut-version/profile.json` and
+`.deps/linux-shortcut-version/report/report.json`.
+
+## Local installer verification
+
+APT upgraded the earlier `88badcd` Debian build to the `97e1137` payload
+in a separate Debian 13 container. The latter package's control version
+was set to `0.1.0+verify1` for this check. APT replaced the executable,
+its SHA-256 matched the candidate, and the regular test account launched
+the result. The database hash was identical immediately after the upgrade.
+After launch, SQLite quick-check output and the settings, app consent,
+personal dictionary and history rows matched the pre-upgrade snapshot.
+The fixture includes the actual history setting and two synthetic
+settings keys. The test package is for local verification.
+Receipt `.deps/package-97e1137/debian-upgrade-container.log`.
+
+The `97e1137` Debian package also passed a clean APT install in the official
+Debian 13 slim container, using the archive dependencies and a regular test
+account. The installed `/usr/bin/reword` launcher passed the Qt offscreen
+launch check. Reinstalling the same package preserved the account's database
+checksum and the launcher worked again. Purge removed the executable link,
+desktop entry and Fcitx addon and preserved the account's database checksum.
+The container used image digest
+`sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2`.
+Receipt `.deps/package-97e1137/debian-clean-install.log`.
+
+The GUI, native helper, browser host, IBus engine and Fcitx addon were
+rebuilt at `97e1137`. The package build produced a 40 MiB Debian package
+and a 51 MiB AppImage. The runtime manifest lists 201 ELF objects and a
+glibc 2.39 minimum. The artifacts and verified SHA-256 checksums are in
+`.deps/package-97e1137/`.
+
+The Debian package unpacked into a private dpkg root and appeared in its
+package database. APT resolved the package on this host without requesting
+other packages. The unpacked launcher and the AppImage in extract-and-run
+mode both opened the Qt app and created a temporary database with a clean
+environment and private D-Bus. The unpacked GUI and Fcitx addon matched the
+built binaries byte for byte. Host dpkg logging and needrestart hooks
+reported permission warnings during the unprivileged unpack. The installed
+system package and the user's profile were outside this check.
+
+The same source build passed the Qt/Fcitx probe in a private GNOME Wayland
+compositor. Cases included alternating live correction, Undo, selection
+and history, protected fields, pause and restart recovery. This run used
+the build tree. Package logs and `wayland-qt.log` are in the artifact folder.
+
+## Integration checkpoint
+
+The default GitHub branch is `develop` at `15e8ad5`. The draft integration
+branch is at `ee1ab52`, 150 commits ahead of it. Keep this checkpoint local
+while verifying the build, per the user's latest instruction to finish the
+essential work before updating GitHub.
+
+Hosted runs 42898808225 and 42898797694 passed at `ee1ab52`. The PR run
+passed the Windows Chrome extension and installer tests. These exercised
+the hosted desktop and its temporary browser profile.
+[PR run](https://github.com/AwraEsh/reword/actions/runs/42898808225).
+
+The local `5732a8a` runtime finished the 120-second X11 workload with
+8.95% app CPU and a 52.5 ms word p95. The diagnostic matched all 80 edits
+to a service decision. Among seven edits taking at least 50 ms, the median
+upper bounds were 38.2 ms before the decision and 18.7 ms afterward.
+Receipt `.deps/linux-live-latency/report/report.json`.
+
+The service now checks whether an application already has a rule in the
+same policy snapshot used to authorize field access. The common path skips
+the discovery write and consent query for an allowed app. A deleted rule
+can be rediscovered, and a consent callback triggers another policy read.
+
+The rebuilt candidate passed core, service, and retry diagnostics.
+It completed the 120-second X11 workload, 39 live correction and Undo
+sequences, 149 selected edits, and both selection size checks. App CPU
+averaged 10.23% and word p95 was 51.5 ms. Both release targets are still
+open. All 78 measured corrections matched a service decision. The p95
+upper bounds were 34.5 ms before the decision and 23.3 ms afterward.
+Receipt `.deps/linux-discovery-fast-path/report/report.json`.
 
 ## Site permission and Windows native routing
 

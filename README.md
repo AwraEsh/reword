@@ -10,9 +10,15 @@ selected text, undo the change, or copy the original from local history.
 
 ## Development status
 
-Reword is available as a development preview. See
-[Try Reword Preview](docs/TRY_REWORD.md) for the Windows download, local Linux
-installation and current limits. The final stable release is still being tested.
+The source was updated on November 28, 2026. Reword is still a development
+preview. Live correction has passed controlled X11, Wayland and browser
+tests, but YukiGram's message field remains unsupported and everyday
+application coverage needs further verification. The latest installer-version
+changes are unfinished and await verification.
+
+See [current status](docs/CURRENT_HANDOFF.md) for completed work and remaining
+checks, and [Try Reword Preview](docs/TRY_REWORD.md) for setup. Existing preview
+downloads come from earlier builds. A stable release is pending.
 
 The target platforms are Windows 10/11 and Debian-based Linux. X11 uses AT-SPI;
 Wayland integration requires Fcitx5. Coverage varies by application, and fields

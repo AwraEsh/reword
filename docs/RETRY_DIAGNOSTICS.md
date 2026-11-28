@@ -81,6 +81,11 @@ Format: `RTRY <monotonic milliseconds> <reason> <word start offset>`.
 | 52 | Undo write was accepted but the caret or selection differed |
 | 53 | Undo write was accepted and observed but the policy check failed |
 | 54 | Final Linux authorization reply arrived after its deadline |
+| 55 | Live metadata request begins |
+| 56 | Live metadata request returns |
+| 57 | Initial live policy check passed and text request begins |
+| 58 | Live text request and follow-up policy check passed |
+| 59 | Completed-word detection finished and dictionary work begins |
 
 Reasons 13/14 describe a later metadata observation, not proof of the original
 failure's cause. They never authorize text access or replacement.
@@ -90,6 +95,9 @@ The helper returns a fixed code on rejection. Its stderr remains discarded.
 Reasons 50–53 refine reason 21 using the returned observation and the same
 policy check. They do not request a new snapshot or retry the write.
 Reports from before the split used reason 44 for either final deadline failure.
+The workload reports p95 per interval when it can pair a complete sequence
+of reasons 55–59 with a correction decision. These are millisecond-resolution
+timings from the optional diagnostic run. They contain no field or word content.
 
 Earlier diagnostic run stopped in `live-undo` at 47.864 seconds after a
 post-write reset (then undifferentiated reason 10). That separate failure is

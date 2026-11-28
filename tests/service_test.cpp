@@ -41,6 +41,7 @@ class FixtureAdapter final : public Adapter {
     bool metadataBlurred = false;
     bool quiet = false;
     bool nativeLive = true;
+    bool pollMetadata = false;
     int changePolls = 0;
     QString pendingAction;
     QString takeAction() override {
@@ -51,6 +52,14 @@ class FixtureAdapter final : public Adapter {
     bool changed() override {
         ++changePolls;
         return !quiet;
+    }
+    AdapterPoll poll() override {
+        auto update = Adapter::poll();
+        if (pollMetadata && update.changed) {
+            update.metadata = field;
+            update.metadata->text.clear();
+        }
+        return update;
     }
     bool supportsNativeLiveCorrection(const QString &) const override {
         return nativeLive;
@@ -569,6 +578,25 @@ class ServiceTest : public QObject {
         update = adapter.poll();
         QVERIFY(update.action.isEmpty());
         QVERIFY(!update.changed);
+    }
+    void combinedPollChecksPermissionBeforeReadingText() {
+        Harness h;
+        h.adapter->pollMetadata = true;
+        h.store.decide(h.adapter->field.app, "deny");
+        h.adapter->type("teh ");
+        QTRY_VERIFY(h.adapter->changePolls > 1);
+        QCOMPARE(h.adapter->reads, 0);
+        QCOMPARE(h.adapter->inspections, 0);
+
+        h.store.decide(h.adapter->field.app, "allow");
+        QTRY_VERIFY(h.adapter->reads > 0);
+        QCOMPARE(h.adapter->field.text, QString("teh "));
+        const auto reads = h.adapter->reads;
+        h.adapter->type("");
+        QTRY_VERIFY(h.adapter->reads > reads);
+        h.adapter->type("teh ");
+        QTRY_COMPARE(h.adapter->field.text, QString("the "));
+        QCOMPARE(h.adapter->inspections, h.adapter->reads);
     }
     void pendingShortcutPreservesUndoAcrossGrabFocusLoss() {
         Harness h;

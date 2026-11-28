@@ -22,6 +22,7 @@ REQUIRED_CHECKS = frozenset({
     'live-first', 'live-second', 'live-third', 'live-undo', 'selected-fix',
     'selected-undo', 'pause', 'protected', 'oversized-selection', 'history-pruned',
     'app-sampled', 'helper-sampled', 'duration-complete', 'selection-limit-control',
+    'selection-expands-large-field',
 })
 COUNTERS = REQUIRED_CHECKS | {'history-insert', 'cycles'}
 FAILURES = frozenset({
